@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDGs Detection Engine — Computer Vision &amp; Multimodal LLM</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root { --bg:#070b14; --panel:#101726; --border:rgba(255,255,255,0.09); --text:#f3f4f6; --muted:#9ca3af; --emerald:#10b981; --blue:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,system-ui,sans-serif; background:radial-gradient(circle at top right, rgba(16,185,129,0.12), transparent 40%), var(--bg); color:var(--text); }
+    .container { max-width:1200px; margin:0 auto; padding:20px; }
+    header { border-bottom:1px solid var(--border); background:rgba(7,11,20,0.92); }
+    h1 { margin:0; font-size:1.3rem; }
+    .sub { color:var(--muted); font-size:0.84rem; margin:4px 0 0; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin:18px 0; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px 18px; margin-bottom:16px; }
+    .kpi-label { font-size:0.75rem; color:var(--muted); text-transform:uppercase; }
+    .kpi-val { font-size:1.55rem; font-weight:700; margin-top:6px; }
+    .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+    select { background:#161f33; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 12px; }
+    table { width:100%; border-collapse:collapse; font-size:0.84rem; }
+    th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); }
+    .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.75rem; margin:2px; background:rgba(16,185,129,0.16); color:#34d399; border:1px solid rgba(16,185,129,0.35); }
+    .tag.txt { background:rgba(56,189,248,0.16); color:#38bdf8; border-color:rgba(56,189,248,0.35); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+      <div>
+        <h1>SDGs Detection Engine — Faster R-CNN / YOLO + Multimodal LLM</h1>
+        <p class="sub">Automated UN SDG Detection across Corporate Sustainability Reports (Visual Logo Detection + Gemini/GPT Verification)</p>
+      </div>
+      <a href="https://github.com/doees/sdgs-detection" target="_blank" style="color:#38bdf8;font-size:0.85rem;font-weight:600;text-decoration:none;border:1px solid rgba(56,189,248,0.4);padding:6px 12px;border-radius:999px;">GitHub Repo ↗</a>
+    </div>
+  </header>
+  <main class="container">
+    <div class="kpi-grid" id="kpis"></div>
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:1.05rem;">UN SDG Evidence Frequency across Report Pages (Visual CV vs Text LLM)</h2>
+      <div id="chart-sdg" style="height:340px;"></div>
+    </div>
+    <div class="card">
+      <div class="controls">
+        <h2 style="margin:0;font-size:1.05rem;">Page-by-Page Sustainability Report Detector Explorer</h2>
+        <select id="sdg-filter" onchange="renderPages()"></select>
+      </div>
+      <div style="overflow-x:auto;max-height:420px;overflow-y:auto;" id="tbl-pages"></div>
+    </div>
+  </main>
+  <script>
+    const DATA = {"records": [{"page": 1, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 2, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 3, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 4, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 5, "text_sdgs": [], "visual_sdgs": [1, 2, 4], "all_sdgs": [1, 2, 4]}, {"page": 6, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 7, "text_sdgs": [], "visual_sdgs": [1, 2, 4], "all_sdgs": [1, 2, 4]}, {"page": 8, "text_sdgs": [], "visual_sdgs": [2, 4, 6, 15], "all_sdgs": [2, 4, 6, 15]}, {"page": 9, "text_sdgs": [], "visual_sdgs": [4, 5, 7, 8, 9, 11, 12, 13, 15, 17], "all_sdgs": [4, 5, 7, 8, 9, 11, 12, 13, 15, 17]}, {"page": 13, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 14, "text_sdgs": [], "visual_sdgs": [2, 4, 13], "all_sdgs": [2, 4, 13]}, {"page": 15, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 16, "text_sdgs": [], "visual_sdgs": [2, 4, 13], "all_sdgs": [2, 4, 13]}, {"page": 18, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 19, "text_sdgs": [], "visual_sdgs": [2, 4, 6], "all_sdgs": [2, 4, 6]}, {"page": 20, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 21, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 22, "text_sdgs": [], "visual_sdgs": [2, 4, 6], "all_sdgs": [2, 4, 6]}, {"page": 23, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 24, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 25, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 26, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 27, "text_sdgs": [], "visual_sdgs": [1, 2, 4, 13], "all_sdgs": [1, 2, 4, 13]}, {"page": 29, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 30, "text_sdgs": [], "visual_sdgs": [2], "all_sdgs": [2]}, {"page": 31, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 32, "text_sdgs": [], "visual_sdgs": [2, 4, 13], "all_sdgs": [2, 4, 13]}, {"page": 33, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 34, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 35, "text_sdgs": [], "visual_sdgs": [1, 2, 4], "all_sdgs": [1, 2, 4]}, {"page": 36, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 37, "text_sdgs": [], "visual_sdgs": [2, 4, 15], "all_sdgs": [2, 4, 15]}, {"page": 38, "text_sdgs": [], "visual_sdgs": [8, 1, 2, 4], "all_sdgs": [1, 2, 4, 8]}, {"page": 39, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 40, "text_sdgs": [], "visual_sdgs": [16, 2, 4, 13], "all_sdgs": [2, 4, 13, 16]}, {"page": 41, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 42, "text_sdgs": [], "visual_sdgs": [2, 4, 13, 6], "all_sdgs": [2, 4, 6, 13]}, {"page": 43, "text_sdgs": [], "visual_sdgs": [4, 14], "all_sdgs": [4, 14]}, {"page": 44, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 45, "text_sdgs": [], "visual_sdgs": [1], "all_sdgs": [1]}, {"page": 46, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 47, "text_sdgs": [], "visual_sdgs": [1, 2, 4], "all_sdgs": [1, 2, 4]}, {"page": 49, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 50, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 51, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 52, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 53, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 54, "text_sdgs": [], "visual_sdgs": [1, 2, 4, 13], "all_sdgs": [1, 2, 4, 13]}, {"page": 55, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 59, "text_sdgs": [], "visual_sdgs": [1, 2, 4, 6], "all_sdgs": [1, 2, 4, 6]}, {"page": 60, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 61, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 62, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 63, "text_sdgs": [], "visual_sdgs": [2, 4], "all_sdgs": [2, 4]}, {"page": 64, "text_sdgs": [], "visual_sdgs": [2, 4, 13], "all_sdgs": [2, 4, 13]}, {"page": 65, "text_sdgs": [], "visual_sdgs": [2, 4, 13], "all_sdgs": [2, 4, 13]}, {"page": 70, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 73, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}, {"page": 74, "text_sdgs": [], "visual_sdgs": [4], "all_sdgs": [4]}], "goal_stats": [{"sdg": 1, "name": "No Poverty", "visual_hits": 9, "text_hits": 0, "total_hits": 9}, {"sdg": 2, "name": "Zero Hunger", "visual_hits": 40, "text_hits": 0, "total_hits": 40}, {"sdg": 3, "name": "Good Health & Well-being", "visual_hits": 0, "text_hits": 0, "total_hits": 0}, {"sdg": 4, "name": "Quality Education", "visual_hits": 57, "text_hits": 0, "total_hits": 57}, {"sdg": 5, "name": "Gender Equality", "visual_hits": 1, "text_hits": 0, "total_hits": 1}, {"sdg": 6, "name": "Clean Water & Sanitation", "visual_hits": 5, "text_hits": 0, "total_hits": 5}, {"sdg": 7, "name": "Affordable & Clean Energy", "visual_hits": 1, "text_hits": 0, "total_hits": 1}, {"sdg": 8, "name": "Decent Work & Economic Growth", "visual_hits": 2, "text_hits": 0, "total_hits": 2}, {"sdg": 9, "name": "Industry, Innovation & Infrastructure", "visual_hits": 1, "text_hits": 0, "total_hits": 1}, {"sdg": 10, "name": "Reduced Inequalities", "visual_hits": 0, "text_hits": 0, "total_hits": 0}, {"sdg": 11, "name": "Sustainable Cities & Communities", "visual_hits": 1, "text_hits": 0, "total_hits": 1}, {"sdg": 12, "name": "Responsible Consumption & Production", "visual_hits": 1, "text_hits": 0, "total_hits": 1}, {"sdg": 13, "name": "Climate Action", "visual_hits": 10, "text_hits": 0, "total_hits": 10}, {"sdg": 14, "name": "Life Below Water", "visual_hits": 1, "text_hits": 0, "total_hits": 1}, {"sdg": 15, "name": "Life on Land", "visual_hits": 3, "text_hits": 0, "total_hits": 3}, {"sdg": 16, "name": "Peace, Justice & Strong Institutions", "visual_hits": 1, "text_hits": 0, "total_hits": 1}, {"sdg": 17, "name": "Partnerships for the Goals", "visual_hits": 1, "text_hits": 0, "total_hits": 1}]};
+    const totalPages = DATA.records.length;
+    const totalVis = DATA.goal_stats.reduce((a, b) => a + b.visual_hits, 0);
+    const totalTxt = DATA.goal_stats.reduce((a, b) => a + b.text_hits, 0);
+    const detectedGoals = DATA.goal_stats.filter(g => g.total_hits > 0).length;
+
+    document.getElementById('kpis').innerHTML = `
+      <div class="card"><div class="kpi-label">Verified Report Pages</div><div class="kpi-val">${totalPages}</div></div>
+      <div class="card"><div class="kpi-label">Unique SDGs Detected</div><div class="kpi-val">${detectedGoals} / 17</div></div>
+      <div class="card"><div class="kpi-label">Visual Icon Detections</div><div class="kpi-val">${totalVis}</div></div>
+      <div class="card"><div class="kpi-label">Multimodal Text Detections</div><div class="kpi-val">${totalTxt}</div></div>
+    `;
+
+    Plotly.newPlot('chart-sdg', [
+      { x: DATA.goal_stats.map(g => 'SDG ' + g.sdg), y: DATA.goal_stats.map(g => g.visual_hits), name: 'Visual CV (Faster R-CNN/YOLO)', type: 'bar', marker: { color: '#10b981' } },
+      { x: DATA.goal_stats.map(g => 'SDG ' + g.sdg), y: DATA.goal_stats.map(g => g.text_hits), name: 'Text Evidence (Multimodal LLM)', type: 'bar', marker: { color: '#38bdf8' } },
+    ], {
+      paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)', font:{color:'#e5e7eb'},
+      barmode:'stack', margin:{t:20,r:16,b:46,l:46},
+      xaxis:{gridcolor:'rgba(255,255,255,0.06)'}, yaxis:{gridcolor:'rgba(255,255,255,0.06)', title:'Detected Pages'},
+    }, { responsive: true });
+
+    const sel = document.getElementById('sdg-filter');
+    sel.innerHTML = '<option value="ALL">All Detected SDGs</option>' +
+      DATA.goal_stats.map(g => `<option value="${g.sdg}">SDG ${g.sdg} — ${g.name} (${g.total_hits} hits)</option>`).join('');
+
+    function renderPages() {
+      const v = sel.value;
+      const rows = v === 'ALL' ? DATA.records : DATA.records.filter(r => r.all_sdgs.includes(Number(v)));
+      let html = '<table><thead><tr><th>Page #</th><th>Visual CV Logo Detections</th><th>Text / Narrative Detections</th><th>Combined SDGs</th></tr></thead><tbody>';
+      for (const r of rows) {
+        const visTags = r.visual_sdgs.map(s => `<span class="tag">SDG ${s}</span>`).join('') || '<span style="color:var(--muted)">—</span>';
+        const txtTags = r.text_sdgs.map(s => `<span class="tag txt">SDG ${s}</span>`).join('') || '<span style="color:var(--muted)">—</span>';
+        const allNames = r.all_sdgs.map(s => `SDG ${s}`).join(', ');
+        html += `<tr><td><strong>Page ${r.page}</strong></td><td>${visTags}</td><td>${txtTags}</td><td>${allNames}</td></tr>`;
+      }
+      html += '</tbody></table>';
+      document.getElementById('tbl-pages').innerHTML = html;
+    }
+    renderPages();
+  </script>
+</body>
+</html>
